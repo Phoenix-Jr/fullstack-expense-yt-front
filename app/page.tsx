@@ -1,103 +1,253 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState } from "react";
+import api from "./api";
+import toast from "react-hot-toast";
+import {
+  Activity,
+  ArrowDown,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  PlusCircle,
+  Trash,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+
+type Transaction = {
+  id: string;
+  amount: number;
+  text: string;
+  created_at: string;
+};
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [text, setText] = useState<string>("")
+  const [amount, setAmount] = useState<string>('')
+  const [loading, setLoading] = useState(false)
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const getTransactions = async () => {
+    try {
+      const res = await api.get<Transaction[]>("/transactions/");
+      setTransactions(res.data);
+      toast.success("Transactions chargés");
+    } catch (error) {
+      console.error(error);
+      toast.error("Une erreur est survenue");
+    }
+  };
+
+  const deleteTransaction = async (id: string) => {
+    try {
+      await api.delete(`/transactions/${id}/`);
+      getTransactions();
+      // setTransactions(res.data);
+      toast.success("Transaction supprimé");
+    } catch (error) {
+      console.error(error);
+      toast.error("Une erreur est survenue suppression transaction");
+    }
+  };
+  const addTransaction = async () => {
+    if (!text || isNaN(Number(amount))) {
+      toast.error("Merci de remplir texte et montant valides");
+      return;
+    }
+    setLoading(true)
+    try {
+
+      await api.post<Transaction>("/transactions/", {
+        text, amount: Number(amount)
+      });
+      const modal =
+        document.getElementById("my_modal_3") as HTMLDialogElement
+      if (modal) modal.close()
+      // setTransations(res.data);
+      getTransactions()
+      setText("")
+      setAmount("")
+      toast.success("Transaction ajouté avec succès");
+    } catch (error) {
+      console.error(error);
+      toast.error("Une erreur est survenue suppression transaction");
+    }finally {
+      setLoading(false)
+    }
+  };
+
+  useEffect(() => {
+    getTransactions();
+  }, []);
+
+  const amounts = transactions.map((t) => Number(t.amount) || 0);
+  const balance = amounts.reduce((acc, item) => acc + item, 0) || 0;
+  const income =
+    amounts.filter((a) => a > 0).reduce((acc, item) => acc + item, 0) || 0;
+  const expense =
+    amounts.filter((a) => a < 0).reduce((acc, item) => acc + item, 0) || 0;
+  const ratio =
+    income > 0 ? Math.min(Math.abs(expense) / income, 100) * 100 : 0;
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString("fr-FR", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  return (
+    <div className="w-2/3 flex flex-col gap-4">
+      <div className="flex justify-between rounded-2xl border-2 border-warning/10 border-dashed bg-warning/5 p-5">
+        <div className="flex flex-col gap-1">
+          <div className="badge badge-soft">
+            <Wallet className="w-4 h-4" />
+            Votre solde
+          </div>
+          <p className="text-4xl font-bold text-warning stat-value">
+            {balance.toFixed(2)} €
+          </p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        <div className="flex flex-col gap-1">
+          <div className="badge badge-soft badge-success">
+            <ArrowUpCircle className="w-4 h-4" />
+            Revenus
+          </div>
+          <p className="text-4xl font-bold text-warning stat-value">
+            {income.toFixed(2)} €
+          </p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <div className="badge badge-soft badge-error">
+            <ArrowDownCircle className="w-4 h-4" />
+            Dépenses
+          </div>
+          <p className="text-4xl font-bold text-warning stat-value">
+            {expense.toFixed(2)} €
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border-2 border-info/10 border-dashed bg-info/5 p-5">
+        <div className="flex justify-between items-center mb-1">
+          <div className="badge badge-soft badge-warning gap-1">
+            <Activity className="w-4 h-4" />
+            Dépenses Vs Revenus
+          </div>
+          <div>{ratio.toFixed(0)}%</div>
+        </div>
+        <progress
+          className="progress progress-warning w-full"
+          value={ratio}
+          max="100"
+        />
+      </div>
+
+      {/* <button ></button> */}
+      {/* You can open the modal using document.getElementById('ID').showModal() method */}
+      <button
+        className="btn btn-warning"
+        onClick={() =>
+          (
+            document.getElementById("my_modal_3") as HTMLDialogElement
+          ).showModal()
+        }
+      >
+        <PlusCircle className="w-4 h-4" />
+        Ajouter une transaction
+      </button>
+
+
+      <div className="overflow-x-auto  rounded-2xl border-2 border-info/10 border-dashed bg-info/5">
+        <table className="table">
+          {/* head */}
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Description</th>
+              <th>Montant</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {transactions.map((t,index) => (
+              <tr key={index + 1}>
+                <th>{index+1}</th>
+                <td>{t.text}</td>
+                <td className="flex items-center gap-2 font-semibold">
+                  {t.amount > 0 ? (
+                    <TrendingUp className="w-6 h-6 text-success" />
+                  ) : (
+                    <TrendingDown className="w-6 h-6 text-error" />
+                  )}
+                  {t.amount > 0
+                    ? `+${t.amount} €`
+                    : `${t.amount} €`}
+                </td>
+                <td>{formatDate(t.created_at)}</td>
+                <td>
+                  <button
+                    className="btn btn-sm btn-error btn-soft"
+                    title="Supprimer"
+                    onClick={() => deleteTransaction(t.id)}
+                  >
+                    <Trash className="w-4 h-4" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+
+      <dialog id="my_modal_3" className="modal backdrop-blur">
+        <div className="modal-box border-2 border-warning/10 border-dashed">
+          <form method="dialog">
+            {/* if there is a button in form, it will close the modal */}
+            <button className="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">
+              ✕
+            </button>
+          </form>
+          <h3 className="font-bold text-lg">Ajouter une transaction</h3>
+          <div className="flex flex-col gap-4 mt-4">
+
+            <div className='flex flex-col gap-2'>
+              <label className="label">Texte
+              </label>
+              <input
+                type="text"
+                placeholder="Entrez le texte..."
+                className="input input-bordered w-full"
+                name='text'
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </div>
+            <div className='flex flex-col gap-2'>
+              <label className="label">Montant (négatif - dépense, positif - revenu)
+              </label>
+              <input
+                type="amount"
+                placeholder="Entrez le Montant..."
+                className="input input-bordered w-full"
+                name='text'
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+
+            <button className="btn btn-warning" onClick={addTransaction} disabled={loading}><PlusCircle className="w-4 h-4" />  Ajouter</button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 }
